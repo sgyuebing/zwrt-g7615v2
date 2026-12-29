@@ -9,7 +9,6 @@
  			default-state = "on";
  		};
  
-
 @@ -132,7 +132,7 @@
  		led-wlan {
  			color = <LED_COLOR_ID_GREEN>;
