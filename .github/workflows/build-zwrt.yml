@@ -73,7 +73,7 @@ jobs:
       - name: Clone fxfall/ZWRT (master)
         id: zwrt
         run: |
-          git clone --depth=1 -b master https://github.com/fxfall/ZWRT.git zwrt
+          git clone --depth=1 -b master https://github.com/sgyuebing/ZWRT.git zwrt
           SHA=$(git -C zwrt rev-parse --short HEAD)
           DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
           # tag 追加 run_number：同一天多次编译（上游 commit 未变）时避免同名 tag 互相覆盖 Release 资产
