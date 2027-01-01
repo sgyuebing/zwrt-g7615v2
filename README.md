@@ -6,20 +6,22 @@
 ├── configs/
 │   └── g7615v2.config          # 机型与插件配置
 ├── patches/
-│   └── local/                 # 电信版面板灯位等本地修正（#414 / PR #583）
+│   └── local/                 # 本地修正预留（r19 起空置：灯位修正已由上游 #841 吸收）
 └── .github/workflows/
     └── build-zwrt.yml          # 自动编译并发布到 Releases 的工作流
 ```
 
-固件来源：[`fxfall/ZWRT`](https://github.com/fxfall/ZWRT) `next` 分支（ImmortalWrt 25.12 + Linux 7.3 内核）。
+固件来源：[`fxfall/ZWRT`](https://github.com/fxfall/ZWRT) `master` 分支（ImmortalWrt 25.12 + Linux 7.3 内核；r19 起上游完成分支收敛，`next` 已并入 `master`）。
 **该项目不提供官方预编译固件**，本仓库即你的私人固件工厂。
 
 > 📖 **实机刷机实录（电信版）**：[docs/flash-guide-telecom.md](docs/flash-guide-telecom.md) —— 本机 G7615V2 电信版从 TTL 解锁到 ZWRT 点亮的完整记录，含五步流程实测命令、电信版分区差异、OOM 事故复盘、刷后硬件自检结果与十轮编译排障史。
 
-## 构建 lineage（r16 起：纯上游 + 本地小补丁）
+## 构建 lineage（r16 起：纯上游；r19 起无本地补丁）
 
 - **r13**：上游 `f3f64be` + V2 SerDes 三件套（[#323](https://github.com/fxfall/ZWRT/issues/323) / PR #275 移植）测试构建，实机长期运行版本
 - **r16**：上游 `next` 最新（自 r13 起 +258 提交）——上游经 #496/#598 等已把 PR #275 的 V2 SerDes 全部内容合入主线，三件套补丁按预案删除；恢复 **ZMesh 全栈**选配（r15 方言墙有望由上游 `42c34b3`「tpds 解密多分片加密 CMDU」打通）；新增 `patches/local/` **电信版面板灯位修正**（[#414](https://github.com/fxfall/ZWRT/issues/414) / PR #583 DTS 部分：电源/无线互换；上游因 #86 批次兼容未合并）
+- **r17/r18**：LED 补丁 rebase 三轮（r17 因补丁 hunk 间多一空行整轮报废，r18 成型刷入）；实机复测定位 [#640](https://github.com/fxfall/ZWRT/issues/640) zte_oem 下行缺失（tcp/32768 主端无监听，已携抓包实证回帖）
+- **r19**：上游分支收敛 `next`→`master`（+250 提交：nnp 统一 ABI、NNP offload 大改、RoomPON 持久化等）；上游 #841 实装电信版灯位互换（led_power=gpio1.6 / led-wlan=gpio1.13，另含 WPS 按键），本地 LED 补丁按 r16 同款预案删除，改为 CI 断言
 - **历史**：r14（纯上游 zmesh 迁移首试）/ r15（V2 rebase + ZMesh 全栈首版）两轮固件与 Release 已按需求回退清除
 
 ## 固件内容
@@ -48,7 +50,7 @@
 
 ## 刷机必读（TTL + TFTP 五步流程）
 
-官方文档：https://github.com/fxfall/ZWRT/blob/next/docs/ttl-flash-g7615v2.md
+官方文档：https://github.com/fxfall/ZWRT/blob/master/docs/ttl-flash-g7615v2.md
 
 1. 3.3V USB-TTL 仅接 `TX/RX/GND` 三线，115200 8N1；电脑静态 IP `192.168.1.100`，Tftpd64 开 TFTP 并放行防火墙 UDP 69。
 2. **第 1 步**打断 U-Boot（bootdelay=1 秒内狂敲回车），`printenv` / `help bootm` / `mtd list` 留档。
@@ -77,6 +79,6 @@
 
 ## 常见问题
 
-- **编译失败**：点进 Actions 运行记录看 `Build firmware` 步骤末尾的详细日志；上游 `next` 分支迭代快（G7615V2 近一周仍在合入修复），隔一两天重跑大概率已修复。
+- **编译失败**：点进 Actions 运行记录看 `Build firmware` 步骤末尾的详细日志；上游 `master` 分支迭代快（G7615V2 近一周仍在合入修复），隔一两天重跑大概率已修复。
 - **PassWall 与 NPU 加速共存**：ZWRT 的 `kmod-npu-tun` 为 Xray/Sing-box 提供零拷贝 XDP 直通，代理流量同样走硬件加速；若遇异常可先在 LuCI 里关闭 NPU SQM 排查。
 - **iStore 插件装不上**：iStore 商店插件仓库仅有 x86_64/arm64 通用包，本机 arm64 可用；个别插件依赖缺口属正常（官方说明），缺依赖的插件用 config 或软件源自装。

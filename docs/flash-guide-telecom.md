@@ -2,7 +2,7 @@
 
 > 本文档整理自一台**中国电信版 ZTE ZXHN G7615V2**（FTTR 主网关）从 TTL 解锁到 ZWRT 正式系统点亮的全过程，含十二轮编译排障与 r13 FTTR 测试固件与一次 OOM 事故恢复。
 > 适用于同型号（ZX279133 平台、`133s` 硬件安全启动）设备的刷机参考。
-> 上游项目：[fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 + Linux 7.3）｜官方刷机文档（联通版）：[ttl-flash-g7615v2.md](https://github.com/fxfall/ZWRT/blob/next/docs/ttl-flash-g7615v2.md)
+> 上游项目：[fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 + Linux 7.3）｜官方刷机文档（联通版）：[ttl-flash-g7615v2.md](https://github.com/fxfall/ZWRT/blob/master/docs/ttl-flash-g7615v2.md)
 
 ## 0. 结果概览
 

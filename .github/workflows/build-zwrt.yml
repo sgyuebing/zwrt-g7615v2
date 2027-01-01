@@ -4,7 +4,10 @@ name: Build ZWRT Firmware
 # 用法：仓库 Actions 页 -> Build ZWRT Firmware -> Run workflow -> 一键触发
 # 首次编译约 45~90 分钟（建 ccache 缓存），后续重编约 15~25 分钟
 # r16：V2 SerDes 三补丁删除（上游 #496/#598 等已吸收 #275 全部内容，私补丁必冲突）；
-#      zmesh 全栈恢复选配；新增 patches/local/ 电信版面板灯位修正（#414 / PR #583）
+#      zmesh 全栈恢复选配；曾以 patches/local/ 承载电信版面板灯位修正（#414 / PR #583）
+# r19：上游分支收敛（2027-01-01 起 next 并入 master、next 分支不复存在），克隆分支改 master；
+#      上游 #841 已实装电源/无线灯位互换（led_power=gpio1.6 / led-wlan=gpio1.13，另含
+#      WPS GPIO 与 LED functions），本地 LED 补丁按 V2 SerDes 同款预案删除，灯位改为 CI 断言上游
 
 on:
   workflow_dispatch:
@@ -67,37 +70,29 @@ jobs:
             qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo time \
             uglifyjs upx-ucl unzip wget xmlto xsltproc xxd zlib1g-dev zstd
 
-      - name: Clone fxfall/ZWRT (next)
+      - name: Clone fxfall/ZWRT (master)
         id: zwrt
         run: |
-          git clone --depth=1 -b next https://github.com/fxfall/ZWRT.git zwrt
+          git clone --depth=1 -b master https://github.com/fxfall/ZWRT.git zwrt
           SHA=$(git -C zwrt rev-parse --short HEAD)
           DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
           # tag 追加 run_number：同一天多次编译（上游 commit 未变）时避免同名 tag 互相覆盖 Release 资产
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "tag=zwrt-${DATE}-${SHA}-r${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      # 电信版面板灯位本地修正（fxfall/ZWRT#414）：取 PR #583 DTS 部分中经实机验证的
-      # 电源/无线灯互换两行（gpio1.13<->gpio1.6）。led-fttr 上游 a42384d 已并入不重复；
-      # pon->internet 改名与运行时灯服务不采纳——保持 zte-pon-tools 驱动宽带灯现状。
-      # 上游 #86 批次两灯不互换故未合并；本仓库私改仅面向电信版实机。
-      - name: Apply local patches (telecom panel LED fix, fxfall/ZWRT#414 / PR #583 DTS part)
+      # 电信版面板灯位修正自 r19 起回归上游：fxfall/ZWRT#841 已实装电源/无线互换
+      # （led_power=gpio1.6 / led-wlan=gpio1.13，另含 WPS GPIO 与 LED functions、#638 PON PWM3 灯）。
+      # 本地补丁（r16 引入，内容即 PR #583 DTS 部分）已按 V2 SerDes 同款预案删除，
+      # 此处改为断言上游实装、防上游回退丢失灯位修正。
+      - name: Verify upstream telecom LED fix (fxfall/ZWRT#841, supersedes local patch since r19)
         working-directory: zwrt
         run: |
-          for p in ../patches/local/*.patch; do
-            name=$(basename "$p")
-            if git apply --check "$p"; then
-              git apply "$p"
-              echo "applied: ${name}"
-            else
-              echo "::error::${name} does not apply on this ZWRT next snapshot (upstream layout changed, see #414/#583). Rebase or drop patches/local/"
-              exit 1
-            fi
-          done
-          grep -A3 'led_power: led-power' target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-zte-g7615v2.dts \
-            | grep -q '<&gpio1 6 GPIO_ACTIVE_LOW>' \
-            || { echo "::error::power LED swap missing after patch"; exit 1; }
-          echo "telecom panel LED fix active for this build"
+          DTS=target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-zte-g7615v2.dts
+          grep -A3 'led_power: led-power' "$DTS" | grep -q '<&gpio1 6 GPIO_ACTIVE_LOW>' \
+            || { echo "::error::upstream LED swap missing: led_power is not gpio1.6 (#841)"; exit 1; }
+          grep -A3 'led-wlan {' "$DTS" | grep -q '<&gpio1 13 GPIO_ACTIVE_LOW>' \
+            || { echo "::error::upstream LED swap missing: led-wlan is not gpio1.13 (#841)"; exit 1; }
+          echo "upstream #841 telecom LED fix present (power=gpio1.6, wlan=gpio1.13)"
 
       # 必须在 git clone 之后恢复缓存，否则非空 zwrt/ 目录会导致 git clone 失败
       - name: Restore ccache & dl cache
@@ -223,10 +218,10 @@ jobs:
           tag_name: ${{ steps.zwrt.outputs.tag }}
           name: "ZWRT ${{ steps.zwrt.outputs.tag }}"
           body: |
-            - Source: `fxfall/ZWRT@next` (`${{ steps.zwrt.outputs.sha }}`)
+            - Source: `fxfall/ZWRT@master` (`${{ steps.zwrt.outputs.sha }}`)
             - Config: `${{ inputs.config_file || 'configs/g7615v2.config' }}`
             - Target: ZTE ZXHN G7615V2 (ZX279133, 10G XG-PON + MT7916 Wi-Fi 6)
             - Plugins: ZWRT 默认套件 + PassWall(含 Hysteria) + iStore + UPnP/网络唤醒/DDNS(Cloudflare)/DiskMan磁盘管理 + ZMesh全栈(mesh以太网+FTTR光纤双模纳管，含zmesh-backhaul)
-            - Local: 电信版面板灯位修正（fxfall/ZWRT#414 / PR #583 DTS 部分：电源/无线互换）
+            - Local: r19 起无本地补丁（电信版灯位修正已由上游 #841 实装并由 CI 断言）
             - 产物: `*-initramfs.itb`(内存引导/首刷/救砖) + `*-squashfs-sysupgrade.bin`(正式固件)
           files: release/*
